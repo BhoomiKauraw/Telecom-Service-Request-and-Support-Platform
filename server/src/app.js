@@ -9,6 +9,7 @@ import agentRoutes from './routes/agentRoutes.js'
 import authRoutes from './routes/authRoutes.js'
 import categoryRoutes from './routes/categoryRoutes.js'
 import healthRoutes from './routes/healthRoutes.js'
+import notificationRoutes from './routes/notificationRoutes.js'
 import ticketRoutes from './routes/ticketRoutes.js'
 
 const app = express()
@@ -22,6 +23,7 @@ app.use('/api/admin', adminRoutes)
 app.use('/api/agents', agentRoutes)
 app.use('/api/tickets', ticketRoutes)
 app.use('/api/categories', categoryRoutes)
+app.use('/api/notifications', notificationRoutes)
 app.use(notFound)
 app.use(errorHandler)
 

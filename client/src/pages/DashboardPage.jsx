@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar.jsx'
+import { useNotificationCenter } from '../context/useNotificationCenter.js'
 import { api } from '../services/api.js'
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -42,6 +43,7 @@ function PriorityBadge({ priority }) {
 }
 
 function DashboardPage() {
+  const { lastTicketUpdate } = useNotificationCenter()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -73,7 +75,7 @@ function DashboardPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [lastTicketUpdate])
 
   return (
     <div className="site-shell min-h-screen">

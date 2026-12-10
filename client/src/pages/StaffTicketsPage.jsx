@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import { useNotificationCenter } from '../context/useNotificationCenter.js'
 import { api } from '../services/api.js'
 
 const statusNames = {
@@ -15,6 +16,7 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }
 
 function StaffTicketsPage() {
   const { user } = useAuth()
+  const { lastTicketUpdate } = useNotificationCenter()
   const isAdmin = user.role === 'ADMIN'
   const [searchParams] = useSearchParams()
   const [tickets, setTickets] = useState([])
@@ -93,7 +95,7 @@ function StaffTicketsPage() {
     return () => {
       active = false
     }
-  }, [filters, isAdmin, page, reloadKey, search])
+  }, [filters, isAdmin, lastTicketUpdate, page, reloadKey, search])
 
   function updateFilter(event) {
     const { name, value } = event.target

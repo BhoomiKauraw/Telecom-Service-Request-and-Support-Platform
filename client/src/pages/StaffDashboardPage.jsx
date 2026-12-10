@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import { useNotificationCenter } from '../context/useNotificationCenter.js'
 import { api } from '../services/api.js'
 
 const statusNames = {
@@ -47,6 +48,7 @@ async function loadOperationsData(isAdmin) {
 
 function StaffDashboardPage() {
   const { user } = useAuth()
+  const { lastTicketUpdate } = useNotificationCenter()
   const isAdmin = user.role === 'ADMIN'
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -79,7 +81,7 @@ function StaffDashboardPage() {
     return () => {
       active = false
     }
-  }, [isAdmin])
+  }, [isAdmin, lastTicketUpdate])
 
   return (
     <main className="staff-page">

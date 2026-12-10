@@ -3,6 +3,33 @@
 .nav-button { border: 0; cursor: pointer; }
 .nav-button:disabled { cursor: wait; opacity: .7; }
 .nav-error { width: min(1200px, calc(100% - 64px)); margin: -8px auto 10px; color: #a63d33; font-size: 12px; }
+.notification-center { position: relative; flex: 0 0 auto; }
+.notification-bell { position: relative; width: 40px; height: 40px; display: grid; place-items: center; padding: 8px; border: 1px solid #dfe6dc; border-radius: 50%; color: var(--green); background: #fff; cursor: pointer; }
+.notification-bell:hover { border-color: #b7cfc0; background: #f3f7f1; }
+.notification-bell svg { width: 20px; height: 20px; }
+.notification-count { position: absolute; top: -5px; right: -7px; min-width: 18px; height: 18px; display: grid; place-items: center; padding: 0 4px; border: 2px solid var(--paper); border-radius: 12px; color: #fff; background: #b94d3c; font-size: 9px; font-weight: 800; }
+.notification-panel { position: absolute; z-index: 20; top: calc(100% + 13px); right: -16px; width: min(390px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 110px)); overflow: hidden; border: 1px solid #dfe6dc; background: #fff; box-shadow: 0 18px 48px rgba(23,60,56,.18); color: var(--ink); }
+.notification-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 17px; border-bottom: 1px solid #e7ece5; }
+.notification-panel-header > div { display: flex; flex-direction: column; gap: 4px; }
+.notification-panel-header strong { font-family: Manrope, sans-serif; font-size: 15px; }
+.notification-panel-header small { color: var(--muted); font-size: 10px; }
+.notification-panel-header .text-button { flex: 0 0 auto; font-size: 11px; }
+.notification-list { max-height: 390px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.notification-item { position: relative; display: flex; align-items: stretch; gap: 8px; padding: 12px 15px; border-bottom: 1px solid #edf0eb; }
+.notification-item:hover { background: #fbfcf9; }
+.notification-unread { background: #f5faf5; }
+.notification-open { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 0; border: 0; color: inherit; background: transparent; cursor: pointer; text-align: left; }
+.notification-item-heading { display: flex; align-items: center; gap: 7px; }
+.notification-item-heading strong { font-size: 12px; }
+.notification-open > span:nth-child(2) { color: #52635e; font-size: 11px; line-height: 1.5; }
+.notification-open time { color: #829087; font-size: 9px; }
+.notification-unread-dot { width: 7px; height: 7px; border-radius: 50%; background: #b94d3c; }
+.notification-mark-read { align-self: flex-start; padding: 3px 0; border: 0; color: var(--green); background: transparent; cursor: pointer; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.notification-mark-read:disabled, .notification-load-more:disabled { cursor: wait; opacity: .6; }
+.notification-load-more { width: 100%; padding: 12px; border: 0; color: var(--green); background: #fff; cursor: pointer; font-size: 11px; font-weight: 700; }
+.notification-state { margin: 0; padding: 25px 18px; color: var(--muted); font-size: 12px; text-align: center; }
+.notification-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; color: #87392e; background: #fff5f2; font-size: 11px; }
+.notification-error .text-button { font-size: 10px; }
 
 .auth-page { min-height: calc(100vh - 78px); display: grid; place-items: center; padding: 48px 24px; background: radial-gradient(circle at 85% 15%, #e8f0e7 0, transparent 34%), var(--paper); }
 .auth-panel { width: min(100%, 480px); padding: clamp(26px, 5vw, 48px); border: 1px solid #e1e7df; background: #fff; box-shadow: 0 16px 55px rgba(23,60,56,.07); }
@@ -117,6 +144,8 @@
   .nav-account-link { padding: 13px 0; border-bottom: 1px solid #e7ebe4; }
   .nav-button { width: 100%; margin-top: 13px; }
   .nav-error { width: calc(100% - 40px); }
+  .notification-center { align-self: flex-start; margin: 8px 0; }
+  .notification-panel { top: calc(100% + 5px); right: auto; left: 0; width: min(390px, calc(100vw - 40px)); }
   .auth-page { min-height: calc(100vh - 68px); padding: 30px 20px; }
   .app-main, .narrow-main { width: min(100% - 40px, 560px); padding: 40px 0 62px; }
   .dashboard-heading { align-items: flex-start; flex-direction: column; }

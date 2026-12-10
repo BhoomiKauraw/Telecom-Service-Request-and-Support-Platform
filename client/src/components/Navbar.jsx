@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import NotificationCenter from './NotificationCenter.jsx'
 
 function Navbar() {
   const { user, logout } = useAuth()
@@ -55,6 +56,7 @@ function Navbar() {
           <Link to="/#features" onClick={closeMenu}>Platform</Link>
           <Link to="/#experience" onClick={closeMenu}>How it works</Link>
           <Link to="/#contact" onClick={closeMenu}>Contact</Link>
+          {user && <NotificationCenter />}
           {user?.role === 'CUSTOMER' ? (
             <>
               <Link className="nav-account-link" to="/dashboard" onClick={closeMenu}>My requests</Link>

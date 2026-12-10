@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AdminFeedback, AdminPageHeading } from '../components/AdminShared.jsx'
+import { useNotificationCenter } from '../context/useNotificationCenter.js'
 import { api } from '../services/api.js'
 import { adminQuery } from '../utils/admin.js'
 
@@ -38,6 +39,7 @@ function Distribution({ title, rows }) {
 }
 
 function AdminAnalyticsPage() {
+  const { lastTicketUpdate } = useNotificationCenter()
   const [range, setRange] = useState(initialRange)
   const [appliedRange, setAppliedRange] = useState(initialRange)
   const [analytics, setAnalytics] = useState(null)
@@ -52,7 +54,7 @@ function AdminAnalyticsPage() {
       .catch((requestError) => { if (active) setError(requestError.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [appliedRange])
+  }, [appliedRange, lastTicketUpdate])
 
   function submitRange(event) {
     event.preventDefault()

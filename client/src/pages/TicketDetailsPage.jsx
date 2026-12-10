@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import Navbar from '../components/Navbar.jsx'
 import { useAuth } from '../context/useAuth.js'
+import { useNotificationCenter } from '../context/useNotificationCenter.js'
 import { api } from '../services/api.js'
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -37,6 +38,7 @@ function TicketDetailsPage() {
   const { id } = useParams()
   const location = useLocation()
   const { user } = useAuth()
+  const { lastTicketUpdate } = useNotificationCenter()
   const isStaff = user.role === 'AGENT' || user.role === 'ADMIN'
   const isAdmin = user.role === 'ADMIN'
   const [ticket, setTicket] = useState(null)
@@ -69,6 +71,29 @@ function TicketDetailsPage() {
       setLoading(false)
     }
   }, [id])
+
+  useEffect(() => {
+    if (lastTicketUpdate?.ticketId !== id) return undefined
+    let active = true
+    fetchTicketData(id)
+      .then((result) => {
+        if (active) {
+          setTicket(result.ticket)
+          setHistory(result.history)
+          setSelectedAgentId(result.ticket.assignedAgentId || '')
+          setError('')
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.message)
+          setTicket(null)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [id, lastTicketUpdate])
 
   useEffect(() => {
     let active = true

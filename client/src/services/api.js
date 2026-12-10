@@ -123,6 +123,20 @@ export const api = {
   agents: {
     list: () => request('/agents'),
   },
+  notifications: {
+    list: (filters = {}) => {
+      const query = new URLSearchParams({
+        ...(filters.page ? { page: String(filters.page) } : {}),
+        ...(filters.pageSize ? { pageSize: String(filters.pageSize) } : {}),
+        ...(filters.unread !== undefined ? { unread: String(filters.unread) } : {}),
+      }).toString()
+      return request(`/notifications${query ? `?${query}` : ''}`)
+    },
+    unreadCount: () => request('/notifications/unread-count'),
+    markRead: (id) =>
+      request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
+    markAllRead: () => request('/notifications/read-all', { method: 'PATCH' }),
+  },
   admin: {
     users: {
       list: (query = '') => request(`/admin/users${query ? `?${query}` : ''}`),
