@@ -21,7 +21,7 @@ export function getAuthCookieOptions() {
     httpOnly: true,
     secure: env.nodeEnv === 'production',
     sameSite: 'lax',
-    path: '/api/auth',
+    path: '/api',
   }
 }
 

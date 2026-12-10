@@ -1,9 +1,27 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/useAuth.js'
 
 function Navbar() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+  const [loggingOut, setLoggingOut] = useState(false)
   const closeMenu = () => setMenuOpen(false)
+
+  async function handleLogout() {
+    setLogoutError('')
+    setLoggingOut(true)
+    try {
+      await logout()
+      navigate('/', { replace: true })
+    } catch (error) {
+      setLogoutError(error.message)
+    } finally {
+      setLoggingOut(false)
+    }
+  }
 
   return (
     <header className="site-header">
@@ -34,14 +52,36 @@ function Navbar() {
         </button>
 
         <div className={`nav-links${menuOpen ? ' nav-links-open' : ''}`}>
-          <a href="#features" onClick={closeMenu}>Platform</a>
-          <a href="#experience" onClick={closeMenu}>How it works</a>
-          <a href="#contact" onClick={closeMenu}>Contact</a>
-          <a className="nav-cta" href="#contact" onClick={closeMenu}>
-            Get support <span aria-hidden="true">&rarr;</span>
-          </a>
+          <Link to="/#features" onClick={closeMenu}>Platform</Link>
+          <Link to="/#experience" onClick={closeMenu}>How it works</Link>
+          <Link to="/#contact" onClick={closeMenu}>Contact</Link>
+          {user?.role === 'CUSTOMER' ? (
+            <>
+              <Link className="nav-account-link" to="/dashboard" onClick={closeMenu}>My requests</Link>
+              <button className="nav-cta nav-button" type="button" onClick={handleLogout} disabled={loggingOut}>
+                {loggingOut ? 'Signing out...' : 'Sign out'}
+              </button>
+            </>
+          ) : user ? (
+            <>
+              <Link className="nav-account-link" to={user.role === 'ADMIN' ? '/admin' : '/staff'} onClick={closeMenu}>
+                {user.role === 'ADMIN' ? 'Admin center' : 'Operations'}
+              </Link>
+              <button className="nav-cta nav-button" type="button" onClick={handleLogout} disabled={loggingOut}>
+                {loggingOut ? 'Signing out...' : 'Sign out'}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className="nav-account-link" to="/login" onClick={closeMenu}>Sign in</Link>
+              <Link className="nav-cta" to="/register" onClick={closeMenu}>
+                Get support <span aria-hidden="true">&rarr;</span>
+              </Link>
+            </>
+          )}
         </div>
       </nav>
+      {logoutError && <p className="nav-error" role="alert">{logoutError}</p>}
     </header>
   )
 }

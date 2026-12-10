@@ -100,6 +100,7 @@ model Ticket {
   comments        Comment[]
   history         TicketHistory[]
   notifications   Notification[]
+  sla             TicketSla?
 
   @@index([customerId])
   @@index([assignedAgentId])
@@ -152,4 +153,28 @@ model Notification {
   ticket    Ticket?          @relation(fields: [ticketId], references: [id], onDelete: SetNull)
 
   @@index([userId, isRead])
+}
+
+model SlaPolicy {
+  id                   String         @id @default(uuid()) @db.Uuid
+  priority             TicketPriority @unique
+  firstResponseMinutes Int
+  resolutionMinutes    Int
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+}
+
+model TicketSla {
+  ticketId           String         @id @db.Uuid
+  priority           TicketPriority
+  firstResponseDueAt DateTime
+  resolutionDueAt    DateTime
+  firstResponseAt    DateTime?
+  resolutionAt       DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  ticket             Ticket         @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@index([firstResponseDueAt])
+  @@index([resolutionDueAt])
 }

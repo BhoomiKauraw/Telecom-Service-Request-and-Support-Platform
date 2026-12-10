@@ -168,7 +168,7 @@ test('login sets a protected cookie and returns no token', async () => {
   assert.equal('passwordHash' in body.user, false)
   assert.match(setCookie, /HttpOnly/i)
   assert.match(setCookie, /SameSite=Lax/i)
-  assert.match(setCookie, /Path=\/api\/auth/i)
+  assert.match(setCookie, /Path=\/api;/i)
   assert.match(setCookie, /Secure/i)
 })
 
@@ -274,7 +274,7 @@ test('logout clears the cookie and the browser session no longer authenticates',
 
   assert.equal(logoutResponse.status, 200)
   assert.match(clearCookie, /Expires=Thu, 01 Jan 1970/i)
-  assert.match(clearCookie, /Path=\/api\/auth/i)
+  assert.match(clearCookie, /Path=\/api;/i)
 
   const afterLogout = await fetch(`${baseUrl}/me`)
   assert.equal(afterLogout.status, 401)
