@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: telecom_support
+      POSTGRES_USER: telecom_user
+      POSTGRES_PASSWORD: telecom_local_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - telecom_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telecom_user -d telecom_support"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  telecom_postgres_data:

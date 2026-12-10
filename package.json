@@ -1,0 +1,13 @@
+{
+  "name": "telecom-support-platform",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "concurrently -k -n CLIENT,SERVER -c green,blue \"npm:dev --prefix client\" \"npm:dev --prefix server\"",
+    "build": "npm run build --prefix client",
+    "lint": "npm run lint --prefix client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

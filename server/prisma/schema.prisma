@@ -1,0 +1,155 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  AGENT
+  ADMIN
+}
+
+enum TicketStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum HistoryAction {
+  TICKET_CREATED
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  ASSIGNED
+  CATEGORY_CHANGED
+  COMMENT_ADDED
+  RESOLVED
+  CLOSED
+  REOPENED
+}
+
+enum NotificationType {
+  TICKET_CREATED
+  TICKET_ASSIGNED
+  TICKET_STATUS_CHANGED
+  TICKET_COMMENT
+  TICKET_RESOLVED
+  SYSTEM
+}
+
+model User {
+  id              String          @id @default(uuid()) @db.Uuid
+  fullName        String
+  email           String          @unique
+  passwordHash    String
+  phone           String?
+  role            Role            @default(CUSTOMER)
+  isActive        Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  customerTickets Ticket[]        @relation("TicketCustomer")
+  assignedTickets Ticket[]        @relation("TicketAssignedAgent")
+  comments        Comment[]       @relation("CommentAuthor")
+  historyEntries  TicketHistory[] @relation("TicketHistoryActor")
+  notifications   Notification[]
+}
+
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tickets     Ticket[]
+}
+
+model Ticket {
+  id              String          @id @default(uuid()) @db.Uuid
+  ticketNumber    String          @unique
+  subject         String
+  description     String
+  status          TicketStatus    @default(OPEN)
+  priority        TicketPriority  @default(MEDIUM)
+  customerId      String          @db.Uuid
+  assignedAgentId String?         @db.Uuid
+  categoryId      String          @db.Uuid
+  resolutionNote  String?
+  resolvedAt      DateTime?
+  closedAt        DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  customer        User            @relation("TicketCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  assignedAgent   User?           @relation("TicketAssignedAgent", fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  category        Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  comments        Comment[]
+  history         TicketHistory[]
+  notifications   Notification[]
+
+  @@index([customerId])
+  @@index([assignedAgentId])
+  @@index([status])
+  @@index([priority])
+  @@index([categoryId])
+  @@index([createdAt])
+}
+
+model Comment {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @db.Uuid
+  authorId   String   @db.Uuid
+  body       String
+  isInternal Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  author     User     @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+}
+
+model TicketHistory {
+  id        String        @id @default(uuid()) @db.Uuid
+  ticketId  String        @db.Uuid
+  actorId   String        @db.Uuid
+  action    HistoryAction
+  oldValue  String?
+  newValue  String?
+  note      String?
+  createdAt DateTime      @default(now())
+  ticket    Ticket        @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  actor     User          @relation("TicketHistoryActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  ticketId  String?          @db.Uuid
+  title     String
+  message   String
+  type      NotificationType
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ticket    Ticket?          @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead])
+}
