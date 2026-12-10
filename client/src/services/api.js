@@ -106,6 +106,8 @@ export const api = {
         method: 'PATCH',
         body: { assignedAgentId },
       }),
+    claim: (id) =>
+      request(`/tickets/${encodeURIComponent(id)}/claim`, { method: 'PATCH' }),
     updateStatus: (id, status, note) =>
       request(`/tickets/${encodeURIComponent(id)}/status`, {
         method: 'PATCH',

@@ -403,6 +403,63 @@ test('ticket notifications persist transactionally and publish only after commit
   const notificationHistory = await call('/api/notifications?unread=true', users.customer)
   const historyBody = await notificationHistory.json()
   assert.ok(historyBody.notifications.some((item) => item.ticketId === ticketId))
+
+  const availableCustomerNotice = waitForSocketEvent(reconnected.socket, 'notification:new')
+  const availableAdminNotice = waitForSocketEvent(adminSocket.socket, 'notification:new')
+  const availableTicketUpdate = waitForSocketEvent(reconnected.socket, 'ticket:update')
+  const availableAgentUpdate = waitForSocketEvent(agentSocket.socket, 'ticket:update')
+  const availableTicket = await call('/api/tickets', users.customer, 'POST', {
+    subject: 'Realtime test ticket ready to claim',
+    description: 'Created to verify the agent claim notifications.',
+    categoryId: category.id,
+  })
+  const availableBody = await availableTicket.json()
+  assert.equal(availableTicket.status, 201)
+  await Promise.all([
+    availableCustomerNotice,
+    availableAdminNotice,
+    availableTicketUpdate,
+    availableAgentUpdate,
+  ])
+
+  const customerClaimNotice = waitForSocketEvent(reconnected.socket, 'notification:new')
+  const agentClaimNotice = waitForSocketEvent(agentSocket.socket, 'notification:new')
+  const customerClaimUpdate = waitForSocketEvent(reconnected.socket, 'ticket:update')
+  const adminClaimUpdate = waitForSocketEvent(adminSocket.socket, 'ticket:update')
+  const agentClaimUpdate = waitForSocketEvent(agentSocket.socket, 'ticket:update')
+  const claimResponse = await call(
+    `/api/tickets/${availableBody.ticket.id}/claim`,
+    users.agent,
+    'PATCH',
+  )
+  const claimBody = await claimResponse.json()
+  assert.equal(claimResponse.status, 200)
+  assert.equal(claimBody.ticket.status, 'ASSIGNED')
+  const [customerClaim, agentClaim, customerUpdateEvent, adminUpdateEvent, agentUpdateEvent] =
+    await Promise.all([
+      customerClaimNotice,
+      agentClaimNotice,
+      customerClaimUpdate,
+      adminClaimUpdate,
+      agentClaimUpdate,
+    ])
+  assert.equal(customerClaim.type, 'TICKET_ASSIGNED')
+  assert.equal(agentClaim.type, 'TICKET_ASSIGNED')
+  for (const event of [customerUpdateEvent, adminUpdateEvent, agentUpdateEvent]) {
+    assert.equal(event.ticketId, availableBody.ticket.id)
+    assert.equal(event.updateType, 'assigned')
+  }
+  assert.equal(
+    await prisma.notification.count({
+      where: {
+        ticketId: availableBody.ticket.id,
+        type: 'TICKET_ASSIGNED',
+        userId: { in: [users.customer.id, users.agent.id] },
+      },
+    }),
+    2,
+  )
+
   reconnected.socket.disconnect()
   adminSocket.socket.disconnect()
   agentSocket.socket.disconnect()

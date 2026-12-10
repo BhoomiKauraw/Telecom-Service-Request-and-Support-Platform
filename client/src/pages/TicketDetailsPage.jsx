@@ -54,6 +54,7 @@ function TicketDetailsPage() {
   const [commentLoading, setCommentLoading] = useState(false)
   const [closeLoading, setCloseLoading] = useState(false)
   const [assignmentLoading, setAssignmentLoading] = useState(false)
+  const [claimLoading, setClaimLoading] = useState(false)
   const [statusLoading, setStatusLoading] = useState(false)
 
   const refreshTicket = useCallback(async () => {
@@ -182,6 +183,20 @@ function TicketDetailsPage() {
       setError(requestError.message)
     } finally {
       setAssignmentLoading(false)
+    }
+  }
+
+  async function handleClaim() {
+    setError('')
+    setClaimLoading(true)
+    try {
+      await api.tickets.claim(id)
+      setNotice('Ticket assigned to you.')
+      await refreshTicket()
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setClaimLoading(false)
     }
   }
 
@@ -331,8 +346,13 @@ function TicketDetailsPage() {
                         </button>
                       </div>
                     )}
-                    {ticket.status === 'OPEN' && !isAdmin && (
-                      <p className="action-hint">This ticket must be assigned by an administrator before work can begin.</p>
+                    {ticket.status === 'OPEN' && !isAdmin && !ticket.assignedAgentId && (
+                      <div className="staff-action-form">
+                        <p className="action-hint">Claim this available request to add it to your queue.</p>
+                        <button className="button-primary" type="button" onClick={handleClaim} disabled={claimLoading}>
+                          {claimLoading ? 'Assigning...' : 'Assign to me'}
+                        </button>
+                      </div>
                     )}
                   </section>
                 )}

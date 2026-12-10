@@ -19,9 +19,8 @@ export function AuthProvider({ children }) {
         if (active) setUser(currentUser)
       })
       .catch((error) => {
-        if (active && error.status !== 401) {
-          console.error('Unable to restore the support session:', error.message)
-        }
+        if (!active || error.status === 401) return
+        console.error('Unable to restore the support session:', error.message)
       })
       .finally(() => {
         if (active) setLoading(false)

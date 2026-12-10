@@ -53,7 +53,12 @@ function throwTransactionConflict(error) {
 function canAccessTicket(ticket, user) {
   if (user.role === 'ADMIN') return true
   if (user.role === 'CUSTOMER') return ticket.customerId === user.id
-  if (user.role === 'AGENT') return ticket.assignedAgentId === user.id
+  if (user.role === 'AGENT') {
+    return (
+      ticket.assignedAgentId === user.id ||
+      (ticket.status === 'OPEN' && ticket.assignedAgentId === null)
+    )
+  }
   return false
 }
 
@@ -63,6 +68,14 @@ async function getActiveAdminIds(transaction) {
     select: { id: true },
   })
   return admins.map(({ id }) => id)
+}
+
+async function getActiveAgentIds(transaction) {
+  const agents = await transaction.user.findMany({
+    where: { role: 'AGENT', isActive: true },
+    select: { id: true },
+  })
+  return agents.map(({ id }) => id)
 }
 
 async function getAccessibleTicket(ticketId, user, include = {}) {
@@ -136,6 +149,7 @@ export async function createTicket(user, input) {
           },
         })
         const adminIds = await getActiveAdminIds(transaction)
+        const agentIds = await getActiveAgentIds(transaction)
         const notifications = [
           await createNotification(transaction, {
             userId: user.id,
@@ -156,7 +170,11 @@ export async function createTicket(user, input) {
             }),
           )
         }
-        return { ticket, notifications, recipientIds: [user.id, ...adminIds] }
+        return {
+          ticket,
+          notifications,
+          recipientIds: [user.id, ...adminIds, ...agentIds],
+        }
       })
       publishNotifications(committed.notifications)
       publishTicketUpdate(committed.recipientIds, committed.ticket.id, 'created')
@@ -182,7 +200,12 @@ export async function listTickets(user, filters) {
     user.role === 'CUSTOMER'
       ? { customerId: user.id }
       : user.role === 'AGENT'
-        ? { assignedAgentId: user.id }
+        ? {
+            OR: [
+              { assignedAgentId: user.id },
+              { status: 'OPEN', assignedAgentId: null },
+            ],
+          }
         : user.role === 'ADMIN'
           ? {}
           : null
@@ -196,9 +219,13 @@ export async function listTickets(user, filters) {
     ...(filters.assignedAgentId ? { assignedAgentId: filters.assignedAgentId } : {}),
     ...(filters.search
       ? {
-          OR: [
-            { ticketNumber: { contains: filters.search, mode: 'insensitive' } },
-            { subject: { contains: filters.search, mode: 'insensitive' } },
+          AND: [
+            {
+              OR: [
+                { ticketNumber: { contains: filters.search, mode: 'insensitive' } },
+                { subject: { contains: filters.search, mode: 'insensitive' } },
+              ],
+            },
           ],
         }
       : {}),
@@ -346,6 +373,81 @@ export async function assignTicket(ticketId, actor, assignedAgentId) {
     if (committed.recipientIds.length) {
       publishTicketUpdate(committed.recipientIds, ticketId, 'assigned')
     }
+    return committed.ticket
+  } catch (error) {
+    throwTransactionConflict(error)
+  }
+}
+
+export async function claimTicket(ticketId, actor) {
+  try {
+    const committed = await prisma.$transaction(
+      async (transaction) => {
+        const current = await transaction.ticket.findUnique({
+          where: { id: ticketId },
+          select: {
+            id: true,
+            ticketNumber: true,
+            customerId: true,
+          },
+        })
+        if (!current) throw createHttpError(404, 'Ticket not found')
+
+        const agent = await transaction.user.findFirst({
+          where: { id: actor.id, role: 'AGENT', isActive: true },
+          select: { id: true, fullName: true },
+        })
+        if (!agent) throw createHttpError(403, 'Only active agents can claim tickets')
+
+        const updated = await transaction.ticket.updateMany({
+          where: { id: ticketId, status: 'OPEN', assignedAgentId: null },
+          data: { assignedAgentId: agent.id, status: 'ASSIGNED' },
+        })
+        if (updated.count !== 1) {
+          throw createHttpError(409, 'This ticket is no longer available to claim.')
+        }
+
+        await transaction.ticketHistory.create({
+          data: {
+            ticketId,
+            actorId: agent.id,
+            action: 'ASSIGNED',
+            oldValue: null,
+            newValue: agent.id,
+          },
+        })
+        const notifications = [
+          await createNotification(transaction, {
+            userId: current.customerId,
+            ticketId,
+            type: 'TICKET_ASSIGNED',
+            title: 'Support agent assigned',
+            message: `Ticket ${current.ticketNumber} has been assigned to ${agent.fullName}.`,
+          }),
+          await createNotification(transaction, {
+            userId: agent.id,
+            ticketId,
+            type: 'TICKET_ASSIGNED',
+            title: 'Ticket assigned to you',
+            message: `Ticket ${current.ticketNumber} is now in your queue.`,
+          }),
+        ]
+        const adminIds = await getActiveAdminIds(transaction)
+        const agentIds = await getActiveAgentIds(transaction)
+        const ticket = await transaction.ticket.findUnique({
+          where: { id: ticketId },
+          select: ticketSummary,
+        })
+        return {
+          ticket,
+          notifications,
+          recipientIds: [current.customerId, ...adminIds, ...agentIds],
+        }
+      },
+      { isolationLevel: 'Serializable' },
+    )
+    publishNotifications(committed.notifications)
+    publishTicketUpdate(committed.recipientIds, ticketId, 'assigned')
     return committed.ticket
   } catch (error) {
     throwTransactionConflict(error)
@@ -505,11 +607,20 @@ export async function addTicketComment(ticketId, actor, input) {
       async (transaction) => {
         const ticket = await transaction.ticket.findUnique({
           where: { id: ticketId },
-          select: { id: true, ticketNumber: true, customerId: true, assignedAgentId: true },
+          select: {
+            id: true,
+            ticketNumber: true,
+            customerId: true,
+            assignedAgentId: true,
+            status: true,
+          },
         })
         if (!ticket) throw createHttpError(404, 'Ticket not found')
         if (!canAccessTicket(ticket, actor)) {
           throw createHttpError(403, 'You do not have permission to access this ticket')
+        }
+        if (actor.role === 'AGENT' && ticket.assignedAgentId !== actor.id) {
+          throw createHttpError(403, 'Only the assigned agent can comment on this ticket')
         }
 
         const comment = await transaction.comment.create({
@@ -577,7 +688,7 @@ export async function addTicketComment(ticketId, actor, input) {
 
 export async function getTicketHistory(ticketId, user) {
   await getAccessibleTicket(ticketId, user, {
-    select: { id: true, customerId: true, assignedAgentId: true },
+    select: { id: true, customerId: true, assignedAgentId: true, status: true },
   })
   return prisma.ticketHistory.findMany({
     where: { ticketId },

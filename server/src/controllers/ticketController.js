@@ -2,6 +2,7 @@ import { createHttpError } from '../utils/auth.js'
 import {
   addTicketComment,
   assignTicket,
+  claimTicket,
   changeTicketStatus,
   createTicket,
   getTicketDetails,
@@ -56,6 +57,12 @@ export async function assignTicketController(request, response) {
   const ticketId = parseTicketId(request)
   const { assignedAgentId } = parse(assignmentSchema, request.body)
   const ticket = await assignTicket(ticketId, request.user, assignedAgentId)
+  return response.json({ status: 'success', ticket })
+}
+
+export async function claimTicketController(request, response) {
+  const ticketId = parseTicketId(request)
+  const ticket = await claimTicket(ticketId, request.user)
   return response.json({ status: 'success', ticket })
 }
 

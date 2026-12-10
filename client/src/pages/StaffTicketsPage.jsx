@@ -18,6 +18,7 @@ function StaffTicketsPage() {
   const { user } = useAuth()
   const { lastTicketUpdate } = useNotificationCenter()
   const isAdmin = user.role === 'ADMIN'
+  const isAgent = user.role === 'AGENT'
   const [searchParams] = useSearchParams()
   const [tickets, setTickets] = useState([])
   const [pagination, setPagination] = useState(null)
@@ -35,6 +36,7 @@ function StaffTicketsPage() {
   const [search, setSearch] = useState(searchParams.get('search') || '')
   const [page, setPage] = useState(Math.max(1, Number(searchParams.get('page')) || 1))
   const [reloadKey, setReloadKey] = useState(0)
+  const [claimingTicketId, setClaimingTicketId] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [lookupError, setLookupError] = useState('')
@@ -129,13 +131,26 @@ function StaffTicketsPage() {
     })
   }
 
+  async function claimTicket(ticketId) {
+    setError('')
+    setClaimingTicketId(ticketId)
+    try {
+      await api.tickets.claim(ticketId)
+      setReloadKey((current) => current + 1)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setClaimingTicketId('')
+    }
+  }
+
   return (
     <main className="staff-page">
       <header className="staff-page-heading">
         <div>
-          <p className="eyebrow">{isAdmin ? 'Global ticket monitoring' : 'Your assigned work'}</p>
-          <h1>{isAdmin ? 'All tickets' : 'Assigned tickets'}</h1>
-          <p>{isAdmin ? 'Search, filter, and route customer requests.' : 'Only tickets assigned to your account are shown.'}</p>
+          <p className="eyebrow">{isAdmin ? 'Global ticket monitoring' : 'Your ticket queue'}</p>
+          <h1>{isAdmin ? 'All tickets' : 'Available and assigned tickets'}</h1>
+          <p>{isAdmin ? 'Search, filter, and route customer requests.' : 'Claim open requests or continue work assigned to you.'}</p>
         </div>
         {pagination && <span className="queue-total">{pagination.total} tickets</span>}
       </header>
@@ -243,6 +258,7 @@ function StaffTicketsPage() {
                     <th scope="col">Status</th>
                     <th scope="col">Created</th>
                     <th scope="col">Assigned agent</th>
+                    {isAgent && <th scope="col">Action</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -260,6 +276,20 @@ function StaffTicketsPage() {
                       <td><span className={`status-badge status-${ticket.status.toLowerCase()}`}>{statusNames[ticket.status]}</span></td>
                       <td>{dateFormatter.format(new Date(ticket.createdAt))}</td>
                       <td>{ticket.assignedAgent?.fullName || <span className="unassigned-label">Unassigned</span>}</td>
+                      {isAgent && (
+                        <td>
+                          {ticket.status === 'OPEN' && !ticket.assignedAgentId ? (
+                            <button
+                              className="button-secondary"
+                              type="button"
+                              disabled={claimingTicketId === ticket.id}
+                              onClick={() => claimTicket(ticket.id)}
+                            >
+                              {claimingTicketId === ticket.id ? 'Claiming...' : 'Assign to me'}
+                            </button>
+                          ) : null}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

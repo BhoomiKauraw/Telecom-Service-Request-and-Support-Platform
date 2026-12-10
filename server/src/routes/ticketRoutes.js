@@ -2,6 +2,7 @@ import { Router } from 'express'
 import {
   addTicketCommentController,
   assignTicketController,
+  claimTicketController,
   changeTicketStatusController,
   createTicketController,
   getTicketController,
@@ -21,6 +22,7 @@ router.get('/', listTicketsController)
 router.get('/my', listTicketsController)
 router.get('/:id/history', getTicketHistoryController)
 router.get('/:id', getTicketController)
+router.patch('/:id/claim', authorize('AGENT'), claimTicketController)
 router.patch('/:id/assign', authorize('ADMIN'), assignTicketController)
 router.patch('/:id/status', changeTicketStatusController)
 router.post('/:id/comments', addTicketCommentController)

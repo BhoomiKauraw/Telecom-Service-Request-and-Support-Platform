@@ -39,9 +39,19 @@ npm run dev
 - API health check: http://localhost:5000/api/health
 - Database health check: http://localhost:5000/api/health/db
 
-Ticket endpoints are rooted at `/api/tickets`; active categories are available at `/api/categories`. Ticket endpoints require the authenticated session cookie set by `/api/auth/login`. Customers see their own tickets, agents see assigned tickets, and administrators can access all tickets.
+Ticket endpoints are rooted at `/api/tickets`; active categories are available at `/api/categories`. Ticket endpoints require the authenticated session cookie set by `/api/auth/login`. Customers see their own tickets, agents can view open unassigned tickets and tickets assigned to them, and administrators can access all tickets. Agents claim available tickets with `PATCH /api/tickets/:id/claim`.
 
 Administrators use `/admin` in the client for user and agent access management, category administration, SLA monitoring, analytics, and CSV reports. The corresponding `/api/admin/*` endpoints require an authenticated `ADMIN` account. Public registration continues to create customer accounts only; administrators provision agent accounts from the admin center.
+
+### Initial production accounts
+
+For a new production deployment, set `INITIAL_ADMIN_PASSWORD` and `INITIAL_STAFF_PASSWORD` as private environment variables. After deploying database migrations, run the bootstrap command once:
+
+```bash
+npm run db:bootstrap-accounts --prefix server
+```
+
+The script creates only missing accounts, verifies the expected active roles, and never changes an existing account's password. It is not run automatically when the server starts. Do not put production passwords in source control or build logs.
 
 Agent public comments record the first response timestamp; internal notes do not. Ticket SLA deadlines are stored as per-ticket snapshots, so policy updates do not alter historical ticket targets. CSV exports omit passwords, authentication data, phone numbers, and customer email addresses.
 

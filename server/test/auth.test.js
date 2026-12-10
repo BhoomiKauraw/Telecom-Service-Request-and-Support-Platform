@@ -10,9 +10,17 @@ process.env.JWT_SECRET = randomBytes(32).toString('hex')
 process.env.JWT_EXPIRES_IN = '15m'
 process.env.NODE_ENV = 'production'
 
-const [{ default: app }, { prisma }, { authCookieName }, { authenticate }, { authorize }] =
+const [
+  { default: app },
+  { createAuthRateLimit },
+  { prisma },
+  { authCookieName },
+  { authenticate },
+  { authorize },
+] =
   await Promise.all([
     import('../src/app.js'),
+    import('../src/routes/authRoutes.js'),
     import('../src/config/prisma.js'),
     import('../src/utils/auth.js'),
     import('../src/middleware/authenticate.js'),
@@ -278,4 +286,50 @@ test('logout clears the cookie and the browser session no longer authenticates',
 
   const afterLogout = await fetch(`${baseUrl}/me`)
   assert.equal(afterLogout.status, 401)
+})
+
+test('authentication rate limiting is bypassed in development', async () => {
+  const previousEnvironment = process.env.NODE_ENV
+  const rateLimitApp = express()
+  rateLimitApp.post('/login', createAuthRateLimit(), (_request, response) => {
+    response.sendStatus(204)
+  })
+  const rateLimitServer = await listen(rateLimitApp)
+  const rateLimitUrl = `http://127.0.0.1:${rateLimitServer.address().port}/login`
+
+  process.env.NODE_ENV = 'development'
+  try {
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const response = await fetch(rateLimitUrl, { method: 'POST' })
+      assert.equal(response.status, 204)
+    }
+  } finally {
+    process.env.NODE_ENV = previousEnvironment
+    rateLimitServer.closeAllConnections()
+    await new Promise((resolve) => rateLimitServer.close(resolve))
+  }
+})
+
+test('authentication rate limiting remains enabled in production', async () => {
+  const previousEnvironment = process.env.NODE_ENV
+  const rateLimitApp = express()
+  rateLimitApp.post('/login', createAuthRateLimit(), (_request, response) => {
+    response.sendStatus(204)
+  })
+  const rateLimitServer = await listen(rateLimitApp)
+  const rateLimitUrl = `http://127.0.0.1:${rateLimitServer.address().port}/login`
+
+  process.env.NODE_ENV = 'production'
+  try {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const response = await fetch(rateLimitUrl, { method: 'POST' })
+      assert.equal(response.status, 204)
+    }
+    const limited = await fetch(rateLimitUrl, { method: 'POST' })
+    assert.equal(limited.status, 429)
+  } finally {
+    process.env.NODE_ENV = previousEnvironment
+    rateLimitServer.closeAllConnections()
+    await new Promise((resolve) => rateLimitServer.close(resolve))
+  }
 })

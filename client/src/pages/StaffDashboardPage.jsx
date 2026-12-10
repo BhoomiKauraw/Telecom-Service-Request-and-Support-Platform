@@ -37,7 +37,8 @@ async function loadOperationsData(isAdmin) {
 
   return {
     total,
-    open: open + assigned,
+    available: open,
+    assigned,
     inProgress,
     resolved: resolved + closed,
     highUrgent: high + urgent,
@@ -105,8 +106,9 @@ function StaffDashboardPage() {
       ) : data ? (
         <>
           <section className="metric-grid staff-metric-grid" aria-label="Ticket metrics">
-            <article className="metric-card"><span>{isAdmin ? 'Tickets in queue' : 'Assigned tickets'}</span><strong>{data.total}</strong><small>{isAdmin ? 'All customer requests' : 'Visible to your account'}</small></article>
-            <article className="metric-card"><span>Open</span><strong>{data.open}</strong><small>Open or assigned</small></article>
+            <article className="metric-card"><span>{isAdmin ? 'Tickets in queue' : 'Visible tickets'}</span><strong>{data.total}</strong><small>{isAdmin ? 'All customer requests' : 'Available or assigned to you'}</small></article>
+            <article className="metric-card"><span>Available</span><strong>{data.available}</strong><small>Open and unassigned</small></article>
+            <article className="metric-card"><span>Assigned</span><strong>{data.assigned}</strong><small>Claimed or routed to an agent</small></article>
             <article className="metric-card"><span>In progress</span><strong>{data.inProgress}</strong><small>Currently being handled</small></article>
             <article className="metric-card"><span>High / urgent</span><strong>{data.highUrgent}</strong><small>Priority attention</small></article>
             <article className="metric-card"><span>Resolved</span><strong>{data.resolved}</strong><small>Resolved or closed</small></article>

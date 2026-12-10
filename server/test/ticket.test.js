@@ -166,10 +166,47 @@ test('customers cannot view another customer ticket', async () => {
   assert.equal(response.status, 403)
 })
 
-test('agents cannot view tickets that are not assigned to them', async () => {
-  const { result } = await createTicket()
-  const response = await call(`/api/tickets/${result.ticket.id}`, users.agent)
-  assert.equal(response.status, 403)
+test('agents can view available and personally assigned tickets but not other agents work', async () => {
+  const { result: available } = await createTicket(users.customer, {
+    subject: `Available ${runId}`,
+  })
+  const { result: own } = await createTicket(users.customer, { subject: `Own ${runId}` })
+  const { result: other } = await createTicket(users.customer, { subject: `Other ${runId}` })
+  await call(`/api/tickets/${own.ticket.id}/assign`, users.admin, 'PATCH', {
+    assignedAgentId: users.agent.id,
+  })
+  await call(`/api/tickets/${other.ticket.id}/assign`, users.admin, 'PATCH', {
+    assignedAgentId: users.otherAgent.id,
+  })
+
+  const availableDetails = await call(`/api/tickets/${available.ticket.id}`, users.agent)
+  const ownDetails = await call(`/api/tickets/${own.ticket.id}`, users.agent)
+  const otherDetails = await call(`/api/tickets/${other.ticket.id}`, users.agent)
+  assert.equal(availableDetails.status, 200)
+  assert.equal(ownDetails.status, 200)
+  assert.equal(otherDetails.status, 403)
+  assert.equal(
+    (await call(`/api/tickets/${available.ticket.id}/history`, users.agent)).status,
+    200,
+  )
+  assert.equal(
+    (await call(`/api/tickets/${other.ticket.id}/history`, users.agent)).status,
+    403,
+  )
+  assert.equal(
+    (
+      await call(`/api/tickets/${available.ticket.id}/comments`, users.agent, 'POST', {
+        body: 'Claim required before commenting.',
+      })
+    ).status,
+    403,
+  )
+
+  const list = await call(`/api/tickets?search=${runId}&pageSize=100`, users.agent)
+  const listedIds = (await list.json()).tickets.map(({ id }) => id)
+  assert.ok(listedIds.includes(available.ticket.id))
+  assert.ok(listedIds.includes(own.ticket.id))
+  assert.ok(!listedIds.includes(other.ticket.id))
 })
 
 test('administrators can view tickets across customer ownership', async () => {
@@ -222,6 +259,38 @@ test('administrators can reassign work without resetting an in-progress status',
   assert.equal(reassigned.status, 200)
   assert.equal(body.ticket.status, 'IN_PROGRESS')
   assert.equal(body.ticket.assignedAgent.id, users.otherAgent.id)
+})
+
+test('only agents can claim an open ticket and claims record history and notifications', async () => {
+  const { result } = await createTicket()
+  const path = `/api/tickets/${result.ticket.id}/claim`
+  assert.equal((await fetch(`${baseUrl}${path}`, { method: 'PATCH' })).status, 401)
+  assert.equal((await call(path, users.customer, 'PATCH')).status, 403)
+  assert.equal((await call(path, users.admin, 'PATCH')).status, 403)
+
+  const response = await call(path, users.agent, 'PATCH')
+  const body = await response.json()
+  assert.equal(response.status, 200)
+  assert.equal(body.ticket.status, 'ASSIGNED')
+  assert.equal(body.ticket.assignedAgent.id, users.agent.id)
+
+  const history = await prisma.ticketHistory.findFirst({
+    where: { ticketId: result.ticket.id, action: 'ASSIGNED' },
+    select: { oldValue: true, newValue: true, actorId: true },
+  })
+  assert.deepEqual(history, {
+    oldValue: null,
+    newValue: users.agent.id,
+    actorId: users.agent.id,
+  })
+  const notifications = await prisma.notification.findMany({
+    where: { ticketId: result.ticket.id, type: 'TICKET_ASSIGNED' },
+    select: { userId: true, type: true },
+  })
+  assert.deepEqual(
+    notifications.map(({ userId }) => userId).sort(),
+    [users.customer.id, users.agent.id].sort(),
+  )
 })
 
 test('assignment rejects a customer as the target agent', async () => {
@@ -429,18 +498,50 @@ test('ticket history checks access and returns chronological safe actors', async
   assert.equal('passwordHash' in body.history[0].actor, false)
 })
 
-test('concurrent assignments cannot silently overwrite one another', async () => {
+test('concurrent agent claims assign the ticket once and return a conflict to the loser', async () => {
+  const { result } = await createTicket()
+  const path = `/api/tickets/${result.ticket.id}/claim`
+  const responses = await Promise.all([
+    call(path, users.agent, 'PATCH'),
+    call(path, users.otherAgent, 'PATCH'),
+  ])
+  const statuses = responses.map(({ status }) => status).sort()
+  assert.deepEqual(statuses, [200, 409])
+
+  const successfulResponse = responses.find(({ status }) => status === 200)
+  const winningAgentId = (await successfulResponse.json()).ticket.assignedAgent.id
+  const [assignments, notifications] = await Promise.all([
+    prisma.ticketHistory.count({
+      where: { ticketId: result.ticket.id, action: 'ASSIGNED' },
+    }),
+    prisma.notification.findMany({
+      where: { ticketId: result.ticket.id, type: 'TICKET_ASSIGNED' },
+      select: { userId: true },
+    }),
+  ])
+  assert.equal(assignments, 1)
+  assert.deepEqual(
+    notifications.map(({ userId }) => userId).sort(),
+    [users.customer.id, winningAgentId].sort(),
+  )
+})
+
+test('concurrent administrator assignments cannot overwrite one another', async () => {
   const { result } = await createTicket()
   const path = `/api/tickets/${result.ticket.id}/assign`
   const responses = await Promise.all([
     call(path, users.admin, 'PATCH', { assignedAgentId: users.agent.id }),
     call(path, users.admin, 'PATCH', { assignedAgentId: users.otherAgent.id }),
   ])
-  const statuses = responses.map(({ status }) => status).sort()
-  assert.deepEqual(statuses, [200, 409])
+  assert.deepEqual(
+    responses.map(({ status }) => status).sort(),
+    [200, 409],
+  )
 
-  const assignments = await prisma.ticketHistory.count({
-    where: { ticketId: result.ticket.id, action: 'ASSIGNED' },
-  })
-  assert.equal(assignments, 1)
+  assert.equal(
+    await prisma.ticketHistory.count({
+      where: { ticketId: result.ticket.id, action: 'ASSIGNED' },
+    }),
+    1,
+  )
 })

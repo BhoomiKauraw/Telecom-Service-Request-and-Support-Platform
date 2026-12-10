@@ -11,18 +11,23 @@ import { validateRequestOrigin } from '../middleware/validateRequestOrigin.js'
 
 const router = Router()
 
-const authRateLimit = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  handler: (_request, response) => {
-    response.status(429).json({
-      status: 'error',
-      message: 'Too many authentication attempts. Try again later.',
-    })
-  },
-})
+export function createAuthRateLimit() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === 'development',
+    handler: (_request, response) => {
+      response.status(429).json({
+        status: 'error',
+        message: 'Too many authentication attempts. Try again later.',
+      })
+    },
+  })
+}
+
+const authRateLimit = createAuthRateLimit()
 
 router.use(validateRequestOrigin)
 router.post('/register', authRateLimit, register)
