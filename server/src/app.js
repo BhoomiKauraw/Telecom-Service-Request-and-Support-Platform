@@ -15,6 +15,7 @@ import notificationRoutes from './routes/notificationRoutes.js'
 import ticketRoutes from './routes/ticketRoutes.js'
 
 const app = express()
+app.set('trust proxy', 1);
 const clientDistPath = resolve(fileURLToPath(new URL('../../client/dist', import.meta.url)))
 const clientIndexPath = resolve(clientDistPath, 'index.html')
 
