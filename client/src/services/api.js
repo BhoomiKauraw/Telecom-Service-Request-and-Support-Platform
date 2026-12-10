@@ -1,4 +1,6 @@
-const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
+const configuredBaseUrl = import.meta.env.PROD
+  ? '/api'
+  : import.meta.env.VITE_API_BASE_URL || '/api'
 const baseUrl = configuredBaseUrl.replace(/\/+$/, '')
 
 export class ApiError extends Error {

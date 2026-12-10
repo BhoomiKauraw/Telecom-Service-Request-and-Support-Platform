@@ -6,8 +6,9 @@ import { api } from '../services/api.js'
 
 const pageSize = 20
 const configuredApiUrl = import.meta.env.VITE_API_BASE_URL || '/api'
-const socketUrl =
-  import.meta.env.VITE_SOCKET_URL || new URL(configuredApiUrl, window.location.origin).origin
+const socketUrl = import.meta.env.PROD
+  ? window.location.origin
+  : import.meta.env.VITE_SOCKET_URL || new URL(configuredApiUrl, window.location.origin).origin
 
 const emptyState = {
   userId: null,

@@ -64,3 +64,13 @@ npm run start --prefix server
 ```
 
 The Express API loads its configuration from environment variables, allows the local Vite origin through CORS, and exposes a health route for startup checks.
+
+### Single-origin Render deployment
+
+Deploy the repository root as one Render Web Service so Express serves `client/dist` and the API and Socket.IO share the same origin. Use:
+
+```bash
+npm ci --prefix server --include=dev && npm ci --prefix client --include=dev && npm run prisma:generate --prefix server && npm run build --prefix client
+```
+
+Set the Start Command to `npm start --prefix server`. Configure `CLIENT_URL` as the service's exact Render URL (for example, `https://telecom-support.onrender.com`) so Socket.IO accepts the same origin. The production client uses relative `/api` requests and connects Socket.IO to `window.location.origin`; the Vite proxy remains enabled for local development.
